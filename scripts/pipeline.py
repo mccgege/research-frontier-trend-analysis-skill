@@ -8,7 +8,7 @@
   trend      时间趋势：双口径计数、三种切法、变点候选与复现标记
   theme      主题谱系：主题节点、跨窗边、事件候选
   reps       代表作：五通道候选池、字段完整性、阶段覆盖检查
-  gaps       空白裁决：三通道证据校验、被拒候选输出
+  gaps       空白裁决：三通道证据校验、未过闸门候选降级 not-assessable、判伪候选拒绝
   manifest   运行清单：参数、口径、文件哈希、状态
 
 所有子命令均从 corpus.json 读取（gaps 除外），输出写到 --out 目录。
@@ -721,6 +721,12 @@ def cmd_reps(args):
     # 新兴通道门槛：时间跨度 <5 年时近3年窗覆盖全部年份，通道失去区分度，禁用并披露
     emerging_enabled = bool(years and (max_y - min(years.values()) + 1) >= 5)
     out_rows, coverage = [], defaultdict(set)
+    # v0.5 小语料降档：规范作品数 ≤12 时必填报为 4 项核心字段，非核心字段缺失以
+    # field_status 标注保留（不移出候选）；method_first 先例检索限 ≤2 篇拟首创候选。
+    SMALL_CORPUS_MAX = 12
+    small_corpus = len(works) <= SMALL_CORPUS_MAX
+    core_fields = ["contribution_type", "selection_channel", "evidence_quote"]
+    extended_fields = ["stage_id", "evidence_source", "prior_art_search", "impact_snapshot", "caveats"]
     for w in works:
         rid = w["work_id"]
         rec = next((r for r in corpus["records"] if r.get("record_id") == rid), {})
@@ -756,6 +762,10 @@ def cmd_reps(args):
             "note": "方法首创候选须完成先例检索并填写 prior_art_search 后方可入选",
         }
         row["missing_fields"] = [f for f in required if row.get(f) in (None, "", [])]
+        # 小语料降档：核心字段缺失仍计入 missing_fields（须补齐或标 field_status），
+        # 非核心字段缺失只给 field_status 标注，不再作为移出理由。
+        row["field_status"] = {f: "not_reported" for f in row["missing_fields"]}
+        row["required_mode"] = "core4_small_corpus" if small_corpus else "full8"
         out_rows.append(row)
         for group in ("impact", "sustained"):
             if group in channels:
@@ -776,6 +786,10 @@ def cmd_reps(args):
                "emerging_rule": "时间跨度 <5 年时禁用新兴通道（近3年窗会覆盖全部年份，失去区分度）",
                "analysis_corpus_size": len(works),
                "candidate_pool_size": len(out_rows),
+               "small_corpus_mode": small_corpus,
+               "small_corpus_rule": "规范作品数 ≤%d 时代表作必填报为 4 项核心（record_id/contribution_type/selection_channel/evidence_quote），非核心字段缺失以 field_status 标注保留；method_first 先例检索限 ≤2 篇拟首创候选" % SMALL_CORPUS_MAX if small_corpus else None,
+               "required_core_fields": ["record_id"] + core_fields,
+               "required_extended_fields": extended_fields,
                "corpus_vs_subset_note": "分析语料（全部规范作品）与代表作子集是两个口径：未入选代表作不等于被筛选排除，代表作是从分析语料中按通道再选的子集"},
               out / "representative_coverage.json")
     print("candidates:", len(out_rows), "| stages:", len(coverage_report))
@@ -785,7 +799,7 @@ def cmd_gaps(args):
     corpus = load_json(args.corpus) if getattr(args, "corpus", None) else None
     corpus_ids = {r.get("record_id") for r in (corpus or {}).get("records", []) if isinstance(r, dict) and r.get("record_id")} if corpus else None
     data = load_json(args.input)
-    matrix, rejected, reading = [], [], []
+    matrix, rejected, not_assessable, reading = [], [], [], []
     for g in data.get("gaps", []):
         gtype = g.get("gap_type")
         scope = g.get("gap_scope", "research_gap")
@@ -812,30 +826,38 @@ def cmd_gaps(args):
             ghosts = sorted({e.get("record_id") for e in fwd if e.get("record_id") and e["record_id"] not in corpus_ids})
             if ghosts:
                 reasons.append("forward_evidence 含语料中不存在的 record_id（幽灵来源）: %s" % ghosts)
-        if gtype == "recurring_unresolved" and len(distinct) < 2:
-            reasons.append("通道A要求≥2条独立来源的未决证据")
-        if gtype == "evidence_conflict":
-            if len(distinct) < 2:
-                reasons.append("通道C要求≥2条冲突来源")
-            if not g.get("conflict_snapshot"):
-                reasons.append("通道C要求 conflict_snapshot（冲突双方文献的方法/年份/类型构成）")
-        if gtype == "method_boundary" and not any(e.get("quote") for e in fwd):
-            reasons.append("通道B要求原文失效陈述引句")
-        if not g.get("counter_search_log"):
-            reasons.append("缺少反证检索记录 counter_search_log")
-        if not g.get("exclusions"):
-            reasons.append("缺少排除记录 exclusions")
-        if not g.get("closure_condition"):
-            reasons.append("缺少关闭条件 closure_condition")
         if g.get("status") not in VALID_GAP_STATUS:
             reasons.append("状态不合法: %s" % g.get("status"))
-        if g.get("status") == "supported-open" and reasons:
-            reasons.append("状态为 supported-open 但未通过闸门，应降级")
+        # 闸门未过但非判伪的失败项（v0.5 非空交付）：降级 not-assessable 并写明 blocked_reason，
+        # 不再直接判 rejected；判伪项（非法类型、幽灵来源、非法状态）仍走 rejected。
+        blocked = []
+        if gtype == "recurring_unresolved" and len(distinct) < 2:
+            blocked.append("通道A要求≥2条独立来源的未决证据")
+        if gtype == "evidence_conflict":
+            if len(distinct) < 2:
+                blocked.append("通道C要求≥2条冲突来源")
+            if not g.get("conflict_snapshot"):
+                blocked.append("通道C要求 conflict_snapshot（冲突双方文献的方法/年份/类型构成）")
+        if gtype == "method_boundary" and not any(e.get("quote") for e in fwd):
+            blocked.append("通道B要求原文失效陈述引句")
+        if not g.get("counter_search_log"):
+            blocked.append("缺少反证检索记录 counter_search_log")
+        if not g.get("exclusions"):
+            blocked.append("缺少排除记录 exclusions")
+        if not g.get("closure_condition"):
+            blocked.append("缺少关闭条件 closure_condition")
+        if g.get("status") == "supported-open" and blocked:
+            blocked.append("状态为 supported-open 但未通过闸门，降级为 not-assessable")
         row = dict(g)
         if reasons:
             row["verdict"] = "rejected"
             row["reasons"] = reasons
             rejected.append(row)
+        elif blocked:
+            row["verdict"] = "not_assessable"
+            row["status"] = "not-assessable"
+            row["blocked_reason"] = blocked
+            not_assessable.append(row)
         else:
             row["verdict"] = "passed"
             matrix.append(row)
@@ -843,8 +865,10 @@ def cmd_gaps(args):
     out.mkdir(parents=True, exist_ok=True)
     dump_jsonl(matrix, out / "gap_evidence_matrix.jsonl")
     dump_jsonl(rejected, out / "rejected_gaps.jsonl")
+    dump_jsonl(not_assessable, out / "not_assessable_gaps.jsonl")
     dump_jsonl(reading, out / "reading_coverage_gaps.jsonl")
-    print("passed:", len(matrix), "| rejected:", len(rejected), "| reading_coverage:", len(reading))
+    print("passed:", len(matrix), "| not_assessable:", len(not_assessable),
+          "| rejected:", len(rejected), "| reading_coverage:", len(reading))
 
 
 def extract_contract_fields(case):
