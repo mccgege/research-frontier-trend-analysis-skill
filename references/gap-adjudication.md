@@ -33,7 +33,7 @@
 - 只有模型生成的"尚无人探索"陈述；
 - 引文数量达到门槛，但没有后续解决性检索。
 
-以上情形若出现在候选中，状态只能记 rejected 或 not-assessable，并写明理由。
+以上情形若出现在候选中，按非空交付处理（v0.5）：候选以 `status: not-assessable` + `blocked_reason`（写明缺哪类证据、补齐即可升级）保留在 research_gaps 中交付，不因闸门收紧而整体变空；`gaps` 子命令会把这类候选写入 `not_assessable_gaps.jsonl`（附 blocked_reason）；只有判伪候选（幽灵来源、非法 gap_type、已解决、非法状态）进 rejected_gaps。
 
 ## 4. 生命周期状态
 
@@ -43,8 +43,8 @@
 | partially-resolved | 已有部分解决证据，但未覆盖全部对象或条件 |
 | resolved | 已找到解决文献（候选被否定，移入 rejected_gaps 并保留记录） |
 | disputed | 证据冲突且无法仲裁（可保留，但须两说并陈） |
-| not-assessable | 材料不足，无法判断（写明缺什么） |
-| rejected | 未通过闸门，附拒绝理由 |
+| not-assessable | 材料不足或闸门未过但非判伪（缺独立来源、缺反证检索等），附 blocked_reason 写明缺什么、补齐即可升级；交付进 research_gaps（非空交付） |
+| rejected | 判伪或已关闭：幽灵来源、非法 gap_type、已解决等；附拒绝理由，进 rejected_gaps |
 
 ## 5. 每个空白对象的必填字段
 
@@ -55,10 +55,11 @@
 | statement | 具体的空白陈述：未决的对象与条件（不写泛泛的"研究不足"） |
 | forward_evidence[] | 支持"仍未决/失效/冲突"的文献定位与引句 |
 | conflict_snapshot | 仅通道 C 必填：冲突双方文献的方法/年份/类型构成表，证明"可比"不是口头断言 |
-| counter_search_log | 反证检索记录：在语料内查了什么关键词、别名与旧称变体、后续文献，结果如何；逐条列出检索式与命中情况，使反证过程可复核（PRISMA 式记录纪律在空白模块的落点：提供反证可追溯性，而非空白结论本身） |
-| exclusions[] | 已排除的替代解释（已解决/术语改名/口径差异/覆盖不足等）；可以是字符串条目或 `{label, record_ids}` 对象条目，record_ids 须为语料真实 ID |
+| counter_search_log | 反证检索记录：在语料内查了什么关键词、别名与旧称变体、后续文献，结果如何；逐条列出检索式与命中情况，使反证过程可复核（PRISMA 式记录纪律在空白模块的落点：提供反证可追溯性，而非空白结论本身）。status=not-assessable 的候选可暂缺，升级为 supported-open 前必须补齐 |
+| exclusions[] | 已排除的替代解释（已解决/术语改名/口径差异/覆盖不足等）；可以是字符串条目或 `{label, record_ids}` 对象条目，record_ids 须为语料真实 ID。status=not-assessable 的候选可暂缺 |
 | status | 六状态之一 |
-| closure_condition | 什么证据出现时该空白关闭（可检验的表述） |
+| closure_condition | 什么证据出现时该空白关闭（可检验的表述）。status=not-assessable 的候选可暂缺 |
+| blocked_reason | status=not-assessable 时必填：逐条列出未过闸门的原因（缺哪类证据、通道要求是什么），补齐即可升级 |
 
 冲突证据对的表达：同一 claim_id 下需要并列"支持"与"反驳"两行证据时（通道 C 的合法场景），该 claim_id 组内的全部证据行均标 `"conflict_pair": true`（仅接受布尔 true，"false"、1 等误写不算标注；或同一非空 `conflict_group` id），且组内须同时含 supports 与 contradicts 行，才构成合法冲突对并免除 claim_id_multi_source warning；只标注部分行、或标注组内缺少反驳行，均维持 warning（前者回链锚点仍不唯一，后者不构成冲突对）。
 
@@ -68,4 +69,4 @@
 
 ## 7. 被拒候选的交付
 
-被拒绝的候选同样写入 result.json 的 rejected_gaps 块，附拒绝理由（如"已在某文中解决""评价指标不可比""只是术语改名""仅当前语料未覆盖"）。这能防止复跑时重复生成同一伪空白，也让评审看到排除过程。
+判伪与已关闭的候选写入 result.json 的 rejected_gaps 块，附拒绝理由（如"已在某文中解决""评价指标不可比""只是术语改名""仅当前语料未覆盖""幽灵来源"）。这能防止复跑时重复生成同一伪空白，也让评审看到排除过程。注意与第 3 节非空交付的分工：闸门未过但非判伪的候选不走 rejected_gaps，而是以 not-assessable 保留在 research_gaps 中。
