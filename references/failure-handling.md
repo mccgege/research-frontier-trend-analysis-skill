@@ -42,7 +42,7 @@
 
 1. validate_result.py 通过；
 2. 每条结论有 record_id + 定位；
-3. 每个空白有 counter_search_log 与 closure_condition；
-4. 每篇代表作字段齐全且综述未占方法首创通道；
+3. 过闸门空白有 counter_search_log 与 closure_condition；not-assessable 候选有 blocked_reason；
+4. 代表作核心字段齐全（小语料档 4 项；扩展字段缺项有 field_status 标注）且综述未占方法首创通道；
 5. 措辞强度与语料规模匹配（见 temporal-methods.md 第 4 节）；
 6. 本清单 12 条对抗情形逐一核对，并核对 coverage_report 的流程计数勾稽（reconciliation_ok=true）。
