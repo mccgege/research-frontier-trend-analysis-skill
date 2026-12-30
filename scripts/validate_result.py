@@ -6,15 +6,20 @@
   python validate_result.py --result result.json --case case.json [--corpus corpus.json]
 
 检查项：
-  1. output_contract 字段逐一存在且形状正确（顶层优先；list 字段元素须为含必填键的对象，
-     占位字符串、["占位"]、[{"junk":1}] 等垃圾集合均不算命中）
+  1. output_contract 字段逐一存在且形状正确（顶层优先；已知产物 list 字段元素须为含必填键的对象，
+     占位字符串、["占位"]、[{"junk":1}] 等垃圾集合均不算命中；未知 list 字段接受非空字符串/数值/
+     非空对象列表——change_log、key_findings 类字符串列表字段不应被误判）
   2. case_id 存在且与 case.json 一致
   3. status 合法（complete / partial / failed）
   4. uncertainty 非空
   5. 证据矩阵：record_id 均存在于语料（提供 corpus 时）；每行须有 record_id/locator/quote；
      support_relation 与 level 取值合法；同 claim_id 多 record_id 的组须整组标注 conflict_pair/conflict_group
      且含 supports 与 contradicts 各至少一行，否则分别给 claim_id_multi_source / conflict_pair_malformed warning
-  6. 代表作与 research_gaps 的必填字段完整、gap_type 枚举合法；
+  6. 代表作与 research_gaps 的字段完整性（v0.5 分档）：
+     代表作——小语料（规范作品 ≤12）时必填仅核心 4 项（record_id/contribution_type/selection_channel/evidence_quote），
+     其余字段缺失可豁免；常规档全 8 项必填，但任一缺失字段在 field_status 中标注非空状态值（如 not_reported）即豁免并给 warning；
+     research_gaps——status=not-assessable 的候选只要求 gap_type/statement/blocked_reason（非空交付形态），
+     其余状态走全字段闸门；gap_type 枚举两者都查；
      rejected_gaps 为被拒/已关闭记录，只要求 statement + reasons（与 SKILL.md G5 交付指令一致）
   7. 回链闭环（提供 corpus 时）：代表作 record_id、空白 forward_evidence record_id 均须真实存在；
      产物引用的 claim_ids 须存在于 evidence_matrix
@@ -30,6 +35,8 @@ from collections import defaultdict
 
 VALID_STATUS = {"complete", "partial", "failed"}
 REP_FIELDS = ["record_id", "stage_id", "contribution_type", "selection_channel", "evidence_quote", "evidence_source", "prior_art_search", "impact_snapshot", "caveats"]
+REP_CORE_FIELDS = ["contribution_type", "selection_channel", "evidence_quote"]
+SMALL_CORPUS_MAX = 12
 GAP_FIELDS = ["gap_type", "statement", "forward_evidence", "counter_search_log", "exclusions", "status", "closure_condition"]
 
 # 契约字段形状规则：list 字段的元素必须是含指定键的 dict；dict 字段至少一个 anyof 键有非空值。
@@ -100,7 +107,14 @@ def contract_shape_ok(field, value):
         # M1：必填键不仅要存在，值也须非空（拦 {"record_id": ""} 这类空值绕过）
         return all(isinstance(x, dict) and x and all(_nonempty(x.get(k)) for k in req) for x in value)
     if isinstance(value, list):
-        return bool(value) and all(isinstance(x, dict) and x for x in value)
+        # 未知契约字段的兜底：接受非空字符串/数值列表或含非空值的对象列表。
+        # 已知产物字段已在上方 CONTRACT_LIST_ITEM_KEYS 分流（须含必填键的对象）；
+        # change_log、key_findings 等字符串列表字段若出现在契约中不应被误判（模拟实测发现项）。
+        return bool(value) and all(
+            (isinstance(x, str) and bool(x.strip()))
+            or isinstance(x, (int, float))
+            or (isinstance(x, dict) and x and any(_nonempty(v) for v in x.values()))
+            for x in value)
     if isinstance(value, dict):
         anyof = CONTRACT_DICT_ANYOF_KEYS.get(field)
         if anyof:
@@ -157,8 +171,10 @@ def main():
     result = load_json(args.result)
     case = load_json(args.case)
     corpus_ids = set()
+    corpus_data = None
     if args.corpus:
-        corpus_ids = {r.get("record_id") for r in load_json(args.corpus).get("records", []) if isinstance(r, dict) and r.get("record_id")}
+        corpus_data = load_json(args.corpus)
+        corpus_ids = {r.get("record_id") for r in corpus_data.get("records", []) if isinstance(r, dict) and r.get("record_id")}
     checks = []
     warnings = []
 
@@ -201,20 +217,42 @@ def main():
         check("evidence_level_enum", not bad_level, "level 须为 material_fact/inference/undetermined: 行号 %s" % bad_level)
 
     reps = result.get("representative_works") or []
+    # v0.5 分档：小语料（规范作品 ≤12）只查核心 4 项；常规档全 8 项但 field_status 标注可豁免
+    small_corpus = None
+    if corpus_data is not None:
+        small_corpus = resolve_works(corpus_data) <= SMALL_CORPUS_MAX
     if isinstance(reps, list):
         for r in reps:
             if isinstance(r, dict):
+                fs = r.get("field_status") if isinstance(r.get("field_status"), dict) else {}
+
+                def waived(f):
+                    return isinstance(fs.get(f), str) and bool(fs.get(f).strip())
+
                 missing = [f for f in REP_FIELDS if r.get(f) in (None, "", [])]
-                check("rep_fields:%s" % r.get("record_id"), not missing, "缺失: %s" % missing)
+                if small_corpus is True:
+                    need = [f for f in missing if f == "record_id" or f in REP_CORE_FIELDS]
+                else:
+                    need = [f for f in missing if not waived(f)]
+                check("rep_fields:%s" % r.get("record_id"), not need, "缺失: %s" % need)
+                waived_missing = [f for f in missing if waived(f)]
+                if waived_missing:
+                    warn("rep_field_status_waiver:%s" % r.get("record_id"),
+                         "缺字段以 field_status 标注保留（非空交付），补齐后可升级: %s" % waived_missing)
                 # N3：代表作引用的 record_id 必须真实存在于语料（提供 corpus 时）
                 if corpus_ids and r.get("record_id") and r["record_id"] not in corpus_ids:
                     check("rep_record_id_valid:%s" % r.get("record_id"), False,
                           "representative_works 引用语料中不存在的 record_id（幽灵来源）: %s" % r.get("record_id"))
 
-    # research_gaps 走全字段闸门；rejected_gaps 是被拒/已关闭记录，只要求可读可追溯
+    # research_gaps：status=not-assessable 走非空交付最小字段（gap_type/statement/blocked_reason），
+    # 其余状态走全字段闸门；rejected_gaps 是被拒/已关闭记录，只要求可读可追溯
     for g in result.get("research_gaps") or []:
         if isinstance(g, dict):
-            missing = [f for f in GAP_FIELDS if g.get(f) in (None, "", [])]
+            if g.get("status") == "not-assessable":
+                need_fields = ("gap_type", "statement", "blocked_reason")
+            else:
+                need_fields = GAP_FIELDS
+            missing = [f for f in need_fields if g.get(f) in (None, "", [])]
             check("gap_fields:%s" % (g.get("statement", "")[:20]), not missing, "缺失: %s" % missing)
             if g.get("gap_type") not in (None, "recurring_unresolved", "evidence_conflict", "method_boundary"):
                 check("gap_type_enum:%s" % (g.get("statement", "")[:20]), False,
