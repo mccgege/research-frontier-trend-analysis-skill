@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v0.4 回归测试（纯标准库，零依赖）。
+"""v0.5 回归测试（纯标准库，零依赖）。
 
 用法：python tests/run_tests.py
 覆盖：传递版本链、双日期取最早、末年 partial 与超快照窗、日期容错、重复 ID 警告、
 gaps 枚举校验与 resolved 路由、校验器加固、主题分裂候选、同名异义标记、新兴通道门槛；
-v0.4 新增：缺 record_id 可读跳过、版本链断链/成环警告、非法月日与日期倒挂警告、
+v0.4：缺 record_id 可读跳过、版本链断链/成环警告、非法月日与日期倒挂警告、
 全文可得性分级、空语料提示、formal 口径回退标记、窗间增长率、主题份额、别名冲突警告、
-gaps 幽灵来源拒绝、校验器垃圾集合拦截/幽灵 record_id/claim_id 闭环。全部断言可在此文件内复核。
+gaps 幽灵来源拒绝、校验器垃圾集合拦截/幽灵 record_id/claim_id 闭环；
+v0.5 新增：gaps 闸门未过但非判伪候选降级 not-assessable（blocked_reason 非空交付）、
+reps 小语料降档（≤12 作品核心 4 项 + field_status 标注保留）、校验器分档豁免与
+not-assessable 最小形态、SKILL.md 快路径/早校验与全包文档一致性。全部断言可在此文件内复核。
 """
 
 import csv
@@ -412,6 +415,151 @@ check("manifest_params_expanded", all(k in mp for k in ("emerging_min_span_years
       "manifest.params 应收录 v0.4 口径: %s" % sorted(mp))
 check("manifest_params_sensitivity", bool(mp.get("bad_date_sensitivity")),
       "manifest.params 应收录 bad_date_sensitivity 口径（U2）: %s" % sorted(mp))
+
+# ---------- 10. v0.5 非空交付：gaps 闸门未过但非判伪 → not-assessable ----------
+gaps_v05 = {"gaps": [
+    {"gap_id": "N1", "gap_type": "recurring_unresolved", "statement": "示意未决：仅 1 条证据",
+     "forward_evidence": [{"record_id": "R1", "locator": "intro", "quote": "q"}],
+     "status": "supported-open"},
+    {"gap_id": "N2", "gap_type": "recurring_unresolved", "statement": "幽灵来源候选",
+     "forward_evidence": [{"record_id": "GHOST9", "locator": "x", "quote": "q"}],
+     "counter_search_log": "c", "exclusions": "e", "closure_condition": "cc", "status": "supported-open"},
+    {"gap_id": "N3", "gap_type": "evidence_conflict", "statement": "冲突候选：缺 conflict_snapshot",
+     "forward_evidence": [{"record_id": "R1", "locator": "a", "quote": "q1"},
+                          {"record_id": "R2", "locator": "b", "quote": "q2"}],
+     "counter_search_log": "c", "exclusions": "e", "closure_condition": "cc", "status": "supported-open"},
+]}
+p_gv05 = write_json(gaps_v05, tmp / "gaps_v05.json")
+out_gv05 = tmp / "g_v05"
+run([PIPE, "gaps", "--input", p_gv05, "--out", str(out_gv05), "--corpus", CORPUS])
+na = {g["gap_id"]: g for g in jloadl(out_gv05 / "not_assessable_gaps.jsonl")}
+rej05 = {g["gap_id"]: g for g in jloadl(out_gv05 / "rejected_gaps.jsonl")}
+mat05 = jloadl(out_gv05 / "gap_evidence_matrix.jsonl")
+check("gaps_notassessable_routed", set(na) == {"N1", "N3"},
+      "闸门未过但非判伪的候选应进 not_assessable_gaps: %s" % sorted(na))
+check("gaps_notassessable_status", na.get("N1", {}).get("status") == "not-assessable"
+      and isinstance(na.get("N1", {}).get("blocked_reason"), list) and na["N1"]["blocked_reason"],
+      "not-assessable 候选应改写 status 并附 blocked_reason: %s" % na.get("N1", {}))
+check("gaps_notassessable_reason_content", any("通道A" in x for x in na.get("N1", {}).get("blocked_reason", []))
+      and any("conflict_snapshot" in x for x in na.get("N3", {}).get("blocked_reason", [])),
+      "blocked_reason 应写明缺哪类证据: %s / %s" % (na.get("N1", {}).get("blocked_reason"), na.get("N3", {}).get("blocked_reason")))
+check("gaps_ghost_still_rejected", "N2" in rej05 and any("幽灵来源" in x for x in rej05["N2"].get("reasons", [])),
+      "幽灵来源候选仍应判 rejected: %s" % rej05.get("N2", {}))
+check("gaps_notassessable_not_in_matrix", all(g["gap_id"] not in ("N1", "N3") for g in mat05),
+      "not-assessable 候选不应留在通过矩阵: %s" % [g["gap_id"] for g in mat05])
+
+# ---------- 11. v0.5 小语料降档：reps 分档字段 ----------
+covr_v05 = jload(out_r / "representative_coverage.json")
+check("small_corpus_mode_on", covr_v05.get("small_corpus_mode") is True and covr_v05.get("analysis_corpus_size") == 11,
+      "11 作品语料应触发小语料降档: %s" % {k: covr_v05.get(k) for k in ("small_corpus_mode", "analysis_corpus_size")})
+check("small_corpus_core_fields", covr_v05.get("required_core_fields") == ["record_id", "contribution_type", "selection_channel", "evidence_quote"],
+      "核心字段清单应为 4 项: %s" % covr_v05.get("required_core_fields"))
+c1 = cands.get("R1", {})
+check("reps_field_status_annotated", isinstance(c1.get("field_status"), dict) and c1.get("required_mode") == "core4_small_corpus",
+      "小语料档候选应带 field_status 与 required_mode: %s" % {k: c1.get(k) for k in ("field_status", "required_mode")})
+big = {"case_id": "big", "snapshot_date": "2026-12-31", "records": [
+    {"record_id": "B%02d" % i, "date_events": [{"event_type": "first_public", "date": "%d-01-01" % (2010 + i)}]}
+    for i in range(13)]}
+p_big = write_json(big, tmp / "big.json")
+run([PIPE, "reps", "--corpus", p_big, "--out", str(tmp / "r_big")])
+cov_big = jload(tmp / "r_big" / "representative_coverage.json")
+check("small_corpus_mode_off_big", cov_big.get("small_corpus_mode") is False and cov_big.get("analysis_corpus_size") == 13,
+      "13 作品语料应为常规档: %s" % {k: cov_big.get(k) for k in ("small_corpus_mode", "analysis_corpus_size")})
+
+# ---------- 12. v0.5 校验器：分档豁免与 not-assessable 最小形态 ----------
+def run_val2(obj, name, corpus):
+    p = write_json(obj, tmp / ("v_%s.json" % name))
+    return run([VAL, "--result", p, "--case", CASE, "--corpus", corpus])
+
+def remap_big(obj):
+    """把 valid_result 的 record_id 重映射到大语料的 B00/B01，隔离字段逻辑与幽灵检查。"""
+    s = json.dumps(obj, ensure_ascii=False)
+    return json.loads(s.replace('"R1"', '"B00"').replace('"R2"', '"B01"'))
+
+v21 = valid_result()
+v21["research_gaps"] = [{"gap_type": "method_boundary", "statement": "非空交付候选",
+                         "status": "not-assessable", "blocked_reason": ["缺少原文失效陈述引句"]}]
+r = run_val(v21, "gap_notassessable_min")
+check("validator_accepts_notassessable_min", r.returncode == 0,
+      "not-assessable 候选只要求 gap_type/statement/blocked_reason 应通过: %s" % r.stdout[-300:])
+
+v22 = valid_result()
+v22["research_gaps"] = [{"gap_type": "method_boundary", "statement": "缺 blocked_reason", "status": "not-assessable"}]
+r = run_val(v22, "gap_notassessable_noreason")
+check("validator_rejects_notassessable_no_reason", r.returncode == 1,
+      "not-assessable 候选缺 blocked_reason 应判失败")
+
+v23 = valid_result()
+v23["representative_works"][0].pop("evidence_source")
+v23["representative_works"][0].pop("impact_snapshot")
+r = run_val(v23, "rep_small_extended_missing")
+check("validator_small_corpus_extended_optional", r.returncode == 0,
+      "小语料档缺扩展字段应放行（非空交付）: %s" % r.stdout[-300:])
+
+v24 = valid_result()
+v24["representative_works"][0].pop("evidence_source")
+v24["representative_works"][0].pop("impact_snapshot")
+v24["representative_works"][0]["field_status"] = {"evidence_source": "not_reported", "impact_snapshot": "not_assessable"}
+r = run_val(v24, "rep_field_status_waiver")
+check("validator_field_status_waiver_warns", r.returncode == 0 and "rep_field_status_waiver" in r.stdout + r.stderr,
+      "field_status 标注豁免应放行并给 warning: %s" % (r.stdout + r.stderr)[-200:])
+
+v25 = valid_result()
+v25["representative_works"][0].pop("evidence_quote")
+r = run_val(v25, "rep_small_core_missing")
+check("validator_rejects_small_core_missing", r.returncode == 1,
+      "小语料档缺核心字段 evidence_quote 应判失败")
+
+v26 = remap_big(valid_result())
+v26["representative_works"][0].pop("evidence_source")
+v26["representative_works"][0].pop("prior_art_search")
+r = run_val2(v26, "rep_big_extended_missing", p_big)
+check("validator_rejects_big_extended_missing", r.returncode == 1,
+      "常规档缺扩展字段且无 field_status 应判失败: %s" % r.stdout[-200:])
+
+v27 = remap_big(valid_result())
+v27["representative_works"][0]["field_status"] = {"evidence_source": "needs_full_text", "prior_art_search": "not_reported"}
+r = run_val2(v27, "rep_big_field_status", p_big)
+check("validator_big_field_status_waiver", r.returncode == 0,
+      "常规档缺扩展字段但有 field_status 标注应放行: %s" % r.stdout[-200:])
+
+# ---------- 13. v0.5 文档一致性（M2 教训：改产物规则必须全包同步） ----------
+skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+check("doc_skill_has_fastpath", "快路径" in skill_text and "六步快路径" in skill_text, "SKILL.md 应含快路径指令")
+check("doc_skill_has_nonempty", "not-assessable" in skill_text and "field_status" in skill_text,
+      "SKILL.md 应含非空交付规则")
+check("doc_skill_has_early_validate", "早校验" in skill_text, "SKILL.md 应含早校验指令")
+check("doc_playbook_exists", (SKILL_DIR / "references" / "stage-playbook.md").exists(), "阶段细则文件应存在")
+check("doc_playbook_synced", "not-assessable" in (SKILL_DIR / "references" / "stage-playbook.md").read_text(encoding="utf-8")
+      and "small_corpus_mode" in (SKILL_DIR / "references" / "stage-playbook.md").read_text(encoding="utf-8"),
+      "阶段细则应同步非空交付与降档规则")
+gap_doc = (SKILL_DIR / "references" / "gap-adjudication.md").read_text(encoding="utf-8")
+check("doc_gap_blocked_reason", "blocked_reason" in gap_doc and "not_assessable_gaps" in gap_doc,
+      "gap-adjudication 应同步 blocked_reason 与新产物文件名")
+rep_doc = (SKILL_DIR / "references" / "representative-selection.md").read_text(encoding="utf-8")
+check("doc_rep_small_corpus", "small_corpus_mode" in rep_doc and "≤12" in rep_doc,
+      "representative-selection 应同步小语料降档")
+tmpl_text = (SKILL_DIR / "templates" / "result-template.json").read_text(encoding="utf-8")
+check("doc_template_synced", "blocked_reason" in tmpl_text and "field_status" in tmpl_text,
+      "result-template 应同步新产物形态说明")
+
+# ---------- 12b. 模拟发现项：字符串列表型契约字段（change_log 等）不应被形状校验误判 ----------
+case_cl = write_json({"case_id": "test-case-001",
+                      "output_contract": ["change_log"]}, tmp / "case_cl.json")
+
+def run_val3(obj, name, case, corpus):
+    p = write_json(obj, tmp / ("v_%s.json" % name))
+    return run([VAL, "--result", p, "--case", case, "--corpus", corpus])
+
+r = run_val3(valid_result(), "contract_string_list_ok", case_cl, CORPUS)
+check("validator_accepts_string_list_contract", r.returncode == 0,
+      "change_log 等字符串列表契约字段应通过形状校验: %s" % r.stdout[-300:])
+
+v28 = valid_result()
+v28.pop("change_log")
+r = run_val3(v28, "contract_string_list_missing", case_cl, CORPUS)
+check("validator_rejects_missing_string_list_contract", r.returncode == 1,
+      "契约声明的字符串列表字段缺失仍应判失败")
 
 # ---------- 汇总 ----------
 failed = [x for x in results if not x["passed"]]
