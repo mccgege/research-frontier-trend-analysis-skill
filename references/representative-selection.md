@@ -27,21 +27,24 @@
 
 每阶段至少覆盖三类候选：高影响、谱系/桥接、方法首创。某通道无合格论文时，记录空缺及原因（如"该阶段材料无被引信号"），不得用高被引论文补位冒充方法首创。
 
-## 5. 逐篇必填字段
+## 5. 逐篇字段要求（v0.5 分档）
 
-| 字段 | 说明 |
-|-|-|
-| record_id | 语料中的记录标识 |
-| stage_id | 所属阶段 |
-| contribution_type | method_first / object_first / key_node / dataset_benchmark / review_synthesis 之一 |
-| selection_channel | 五通道之一或组合 |
-| evidence_quote | 支持入选的原文引句 |
-| evidence_source | 引句定位（材料内字段/段落） |
-| prior_art_search | 先例检索记录：查了哪些同义方法名、是否找到更早先例；只支持"本次检索范围内最早" |
-| impact_snapshot | 影响力证据快照（被引/承接关系）；无数据标 not_assessable |
-| caveats | 入选的局限与不确定性 |
+| 字段 | 档位 | 说明 |
+|-|-|-|
+| record_id | 两档均必填 | 语料中的记录标识 |
+| contribution_type | 两档均必填（核心） | method_first / object_first / key_node / dataset_benchmark / review_synthesis 之一 |
+| selection_channel | 两档均必填（核心） | 五通道之一或组合 |
+| evidence_quote | 两档均必填（核心） | 支持入选的原文引句 |
+| stage_id | 扩展（小语料可缺） | 所属阶段 |
+| evidence_source | 扩展（小语料可缺） | 引句定位（材料内字段/段落） |
+| prior_art_search | 扩展（小语料可缺；method_first 例外，见 §6） | 先例检索记录：查了哪些同义方法名、是否找到更早先例；只支持"本次检索范围内最早" |
+| impact_snapshot | 扩展（小语料可缺） | 影响力证据快照（被引/承接关系）；无数据标 not_assessable |
+| caveats | 扩展（小语料可缺） | 入选的局限与不确定性 |
 
-缺任何必填字段 → 移入候选池，不入最终报告。
+分档规则（小语料降档）：
+- 常规档（规范作品数 >12）：上表 9 项全部必填；任一项缺失时，在该条目的 `field_status` 中标注非空状态值（not_reported / needs_full_text / extraction_failed）可保留交付并附 warning，补齐后升级。
+- 小语料档（规范作品数 ≤12）：必填仅 4 项核心（record_id、contribution_type、selection_channel、evidence_quote）；扩展字段缺失不作为移出理由，以 `field_status` 标注保留在最终报告。`reps` 子命令会在 `representative_coverage.json` 输出 `small_corpus_mode` 与 `required_core_fields`。
+- 非空交付：任何档位下，缺字段候选都以 field_status 标注保留，不再"移入候选池不入最终报告"；校验器对豁免字段给 warning 提示补齐。
 
 ## 6. 方法首创的先例检索
 
@@ -49,6 +52,7 @@
 2. 在语料内检索同义方法名、别名、更早的相似描述。
 3. 找到更早先例 → 该文不得标 method_first，改标 key_node 或 object_first。
 4. 未找到 → 写"在本次先例检索范围内最早（检索范围：本案例语料 N 条）"，不得写"史上首次"。
+5. 小语料降档（v0.5）：先例检索只对拟标"首创"的 ≤2 篇候选执行（按影响强度取前 2）；其余拟首创候选降标 key_node 并在 caveats 注明"未做先例检索"。
 
 ## 7. 稳定性自查
 
