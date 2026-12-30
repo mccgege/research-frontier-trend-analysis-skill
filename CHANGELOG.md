@@ -56,7 +56,7 @@
 - T2/R4 新增 3 项断言（73 项）：部分标注的多源组仍 warning；整组标注但缺 contradicts 行给 conflict_pair_malformed warning；剔除非法月日作品后 2024 年 formal 计数 1→0。
 - U1/U2 新增 2 项断言（75 项）：conflict_pair 为 "false"/1 等非布尔 true 时不算已标注（维持 multi_source warning）；manifest.params 收录 bad_date_sensitivity。
 
-发布步骤已执行：代码与文档已发布至 GitHub（链接见 SUBMISSION.md 与包内 GITHUB_URL.txt 首行）；打包与发布时排除 .box-agent/、__pycache__ 与本地评审报告。
+发布步骤已执行：代码与文档已发布至 GitHub（链接见 SUBMISSION.md 与包内 GITHUB_URL.txt 首行）；GitHub 仓库主页新增 README.md（项目定位、机制对照表、目录结构、快速开始与测试说明，不涉及提交背景）；打包与发布时排除 .box-agent/、__pycache__ 与本地评审报告。
 
 ## v0.3（2026-12-30）
 
