@@ -65,7 +65,7 @@ theme 的事件候选示意：R3 的主题词 learning-based 为 emergence 候�
 
 reps 的候选池示意：R3 命中 emerging 与 method_first_candidate 两个通道；Agent 须完成先例检索并填写 prior_art_search 后，才可将其作为"方法首创"代表（只能写"本次先例检索范围内最早"）。
 
-gaps 的裁决示意：某空白候选若只有 1 条未决证据且无 counter_search_log，将被判 rejected 并写入 rejected_gaps.jsonl，理由为"通道A要求≥2条独立来源"与"缺少反证检索记录"。
+gaps 的裁决示意：某空白候选若只有 1 条未决证据且无 counter_search_log，属"闸门未过但非判伪"，将写入 not_assessable_gaps.jsonl（status=not-assessable，blocked_reason 为"通道A要求≥2条独立来源""缺少反证检索记录"），组装时以 not-assessable 交付进 research_gaps；幽灵来源等判伪候选才进 rejected_gaps.jsonl。
 
 ## 完整流程小结（示例）
 
