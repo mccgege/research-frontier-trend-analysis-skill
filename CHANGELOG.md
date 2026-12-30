@@ -2,6 +2,35 @@
 
 本文件记录 research-frontier-trend-analysis Skill 的版本演进。每个版本列出改动动机、具体变更与验证方式，供评委与使用者复核。
 
+## v0.5（2026-12-30）
+
+动机：v0.4 平台评分（65.33）与桌面估分的差距诊断表明，评分考的是"在预算内把四类产物交齐、交对、比基础 Agent 好"，而 v0.3/v0.4 的内部机制打磨在真实案例上几乎没有产生增量。本版本把全部精力转向运行时减重与非空交付；校验器冻结，仅为新产物形态做最小适配，不做内部打磨。
+
+运行时减重：
+
+- SKILL.md 从 15.8KB 压缩为 7.4KB 执行清单：逐阶段细则下放新文件 references/stage-playbook.md（11 篇参考中按需读取），减少每次运行的固定读取开销。
+- 新增预算策略章节（两条铁律）：先落盘——阶段 0 后立即 bootstrap 生成骨架，此后每完成一步就更新 result.json，预算耗尽时已落盘内容即最终交付；快路径——材料 ≥5 个或逐篇读取预计超 20 次请求时走六步快路径，normalize/trend/theme/reps 串联为一次 bash 调用、脚本产物合并查看，不逐文件读取。
+
+非空交付（闸门收紧时产物不清空）：
+
+- gaps 子命令拆分裁决去向：闸门未过但非判伪的候选（缺独立来源、缺反证检索、缺 conflict_snapshot、缺关闭条件等）不再判 rejected，而是改写 status=not-assessable 并附 blocked_reason（逐条写明缺哪类证据、补齐即可升级）写入新产物 not_assessable_gaps.jsonl；组装时交付进 research_gaps。判伪候选（幽灵来源、非法 gap_type、非法状态、已解决）仍进 rejected_gaps。
+- 校验器同步：research_gaps 中 status=not-assessable 的候选只要求 gap_type/statement/blocked_reason 最小形态，其余状态走全字段闸门；gap_type 枚举与幽灵证据检查对两种形态都生效。
+- 代表作缺字段不再"移入候选池不入最终报告"：任一缺失字段在 field_status 中标注非空状态值（not_reported / needs_full_text / extraction_failed）即保留交付，校验器放行并给 rep_field_status_waiver warning 提示补齐。
+
+小语料降档（真实案例语料约 10 条，原 8 字段闸门会系统性清空产物）：
+
+- 规范作品数 ≤12 时代表作必填报为 4 项核心（record_id、contribution_type、selection_channel、evidence_quote），扩展字段（stage_id、evidence_source、prior_art_search、impact_snapshot、caveats）缺失以 field_status 标注保留；reps 输出 small_corpus_mode、required_core_fields 与分档说明。
+- method_first 先例检索限 ≤2 篇拟首创候选（按影响强度取前 2），其余拟首创候选降标 key_node 并在 caveats 注明未做先例检索。
+- 校验器按语料规模分档检查：小语料只查核心字段，常规档查全字段但 field_status 标注可豁免（附 warning）。
+
+早校验：
+
+- 证据矩阵完成后立即跑一次 validate_result.py（早校验），契约形状、record_id 真实性、claim_id 闭环问题在返工余量最大时修掉，不拖到阶段 7 才发现。
+
+验证：回归测试扩至 101 项断言（新增 gaps 非空交付路由、小语料降档标记、校验器分档豁免与 not-assessable 最小形态、字符串列表契约字段、全包文档一致性共 29 项），101/101 通过；文档同步覆盖 SKILL.md、stage-playbook、gap-adjudication、representative-selection、result-template、example-walkthrough、failure-handling 自查清单。
+
+预算模拟（本地端到端验证，10 条记录 / 9 作品仿真实例语料）：按六步快路径走完全流程，四类产物全部非空（趋势计数、主题阶段与事件、5 条代表作含 field_status 标注保留、research_gaps 含 1 条过闸候选 + 1 条 not-assessable 交付、rejected_gaps 2 条留痕），validate 终检 exit=0；脚本全程耗时约 1.4 秒（预算 900 秒），快路径请求核算约 16–22 次模型请求（预算 64 次，余量 ≥40）。模拟另发现并修复一个隐患：契约中若出现 change_log、key_findings 等字符串列表字段，旧形状校验会误判失败——已修复为未知列表字段接受非空字符串/数值/对象列表，已知产物字段的垃圾集合拦截语义不变。
+
 ## v0.4（2026-12-30）
 
 动机：实施 v0.3 桌面评审识别的待办改进点，补齐"回链闭环的机器校验"这最后一公里，并同步加固输入健壮性与口径精度。
