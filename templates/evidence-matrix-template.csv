@@ -1,0 +1,5 @@
+claim_id,claim,level,record_id,locator,quote,support_relation,conflict_pair
+C1,"示例：2021 年起学习类方法占比上升",inference,R3,"results 第 2 段","原文引句",supports,
+C2,"示例：该文报告方法在极端尺度失效",material_fact,R7,"limitations","原文引句",supports,
+C3,"示例：同一 claim 下的合法冲突对（组内全部行均标 true，且须含 supports 与 contradicts 各至少一行）",material_fact,R7,"intro","支持方引句",supports,true
+C3,"示例：同一 claim 下的合法冲突对（组内全部行均标 true，且须含 supports 与 contradicts 各至少一行）",material_fact,R9,"discussion","反对方引句",contradicts,true
