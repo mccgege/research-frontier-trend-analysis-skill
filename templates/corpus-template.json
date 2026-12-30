@@ -1,0 +1,29 @@
+{
+  "_comment": "语料抽取模板。Agent 打开每份实际材料后按此结构登记；_ 开头的字段是填写说明，登记完成后删除。date_events 尽量登记多个事件（first_public/online/issue/version_update/unknown），每个事件写明 basis（原文依据字段）与 confidence（explicit/inferred）。年份无法确定时 year_uncertain=true，禁止编造。",
+  "case_id": "案例 ID，沿用 /input/case.json",
+  "snapshot_date": "语料快照日期 YYYY-MM-DD（用于末年不完整判断；未知可省略）",
+  "records": [
+    {
+      "record_id": "沿用案例原始 ID，不得改写",
+      "title": "标题原文",
+      "authors": ["作者"],
+      "source_type": "journal / conference / preprint / report / review / other",
+      "date_events": [
+        {"event_type": "first_public", "date": "YYYY-MM-DD 或 YYYY", "basis": "原文依据，如 arXiv 提交日期", "confidence": "explicit"}
+      ],
+      "year_uncertain": false,
+      "version_of": "若本文是另一记录的版本（如预印本对正式版），填主记录 record_id；否则 null",
+      "unreadable": false,
+      "abstract": "摘要原文（可截断）",
+      "topics": ["主题词：方法词、对象词、尺度词，从原文提取"],
+      "key_quotes": [
+        {"locator": "定位：如 abstract 第 2 句 / results 第 1 段", "text": "原文引句"}
+      ],
+      "contribution_statement": "原文中的贡献声明句（如有）",
+      "field_status": {"_comment": "每个抽取字段登记状态，空字段不得解释为“没有”：extracted=已抽取 / not_reported=原文未报告 / needs_full_text=需全文确认 / extraction_failed=抽取失败", "abstract": "extracted", "contribution_statement": "not_reported"},
+      "cited_by_in_corpus": ["语料内引用本文的 record_id"],
+      "cites_in_corpus": ["本文引用的语料内 record_id"],
+      "notes": "其他说明：可能的重复、歧义、缺失等"
+    }
+  ]
+}
