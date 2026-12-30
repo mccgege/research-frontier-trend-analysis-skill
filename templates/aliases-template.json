@@ -1,0 +1,20 @@
+{
+  "case_id": "在阶段3填写",
+  "aliases": [
+    {
+      "term": "deep-learning",
+      "aliases": ["DL", "深度学习", "neural-network-method"],
+      "source": "theme-lineage.md §2：旧称/缩写归并；source 记录该映射的依据出处（文献原文用词、领域惯例或人工判断）；改名事件须另附同义对照证据"
+    },
+    {
+      "term": "large-language-model",
+      "aliases": ["LLM", "大语言模型"],
+      "source": "缩写与全称归并，不构成改名事件"
+    }
+  ],
+  "notes": [
+    "alias 归并只作用于主题词统计，不改写原文引句",
+    "归并前后节点数写入 change_log，供复核",
+    "同一别名不得映射到多个规范词；若出现，theme 子命令会在 stage_evidence.json 的 alias_conflicts 中列出，须人工裁决后更新本表"
+  ]
+}
