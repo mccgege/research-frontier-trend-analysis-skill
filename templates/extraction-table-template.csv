@@ -1,0 +1,4 @@
+record_id,field,value,quote,field_status
+R1,abstract,"摘要要点或原文截断","原文引句",extracted
+R1,contribution_statement,"","原文未报告该字段",not_reported
+R2,method_details,"","需要全文才能确认",needs_full_text
