@@ -1,0 +1,16 @@
+{
+  "case_id": "edge-case-001",
+  "snapshot_date": "2026-13-45",
+  "records": [
+    {"record_id": "E1", "title": "有全文的研究", "fulltext": "正文内容", "date_events": [{"event_type": "issue", "date": "2021-06-01"}], "topics": ["X"]},
+    {"record_id": "E2", "title": "仅有摘要", "abstract": "摘要内容", "date_events": [{"event_type": "issue", "date": "2022-01-15"}], "topics": ["X"]},
+    {"record_id": "E3", "title": "仅标题（元数据级）", "date_events": [{"event_type": "issue", "date": "2023-05-20"}], "topics": ["Y"]},
+    {"record_id": "E4", "title": "first_public 晚于 issue（倒挂）", "date_events": [{"event_type": "issue", "date": "2020-03-01"}, {"event_type": "first_public", "date": "2021-03-01"}], "topics": ["X"]},
+    {"record_id": "E5", "title": "非法月日", "date_events": [{"event_type": "issue", "date": "2024-13-45"}], "topics": ["Y"]},
+    {"record_id": "E6", "title": "断链：指向不存在的记录", "version_of": "E404", "date_events": [{"event_type": "issue", "date": "2022-07-01"}], "topics": ["X"]},
+    {"record_id": "E7", "title": "成环 A", "version_of": "E8", "date_events": [{"event_type": "issue", "date": "2023-01-01"}], "topics": ["Y"]},
+    {"record_id": "E8", "title": "成环 B", "version_of": "E7", "date_events": [{"event_type": "issue", "date": "2023-02-01"}], "topics": ["Y"]},
+    {"title": "缺 record_id 的记录", "date_events": [{"event_type": "issue", "date": "2021-01-01"}], "topics": ["X"]},
+    {"record_id": "E10", "title": "仅有修订日期（formal 回退）", "date_events": [{"event_type": "version_update", "date": "2025-04-01"}], "topics": ["X"]}
+  ]
+}
