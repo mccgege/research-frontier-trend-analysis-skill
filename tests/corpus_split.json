@@ -1,0 +1,10 @@
+{
+  "case_id": "split-case-001",
+  "snapshot_date": "2026-12-31",
+  "records": [
+    {"record_id": "S1", "title": "Alpha work", "date_events": [{"event_type": "first_public", "date": "2020-05-01", "basis": "x", "confidence": "explicit"}], "topics": ["alpha", "shared"]},
+    {"record_id": "S2", "title": "Alpha follow-up", "date_events": [{"event_type": "first_public", "date": "2021-06-01", "basis": "x", "confidence": "explicit"}], "topics": ["alpha", "shared"]},
+    {"record_id": "S3", "title": "Beta branch", "date_events": [{"event_type": "first_public", "date": "2022-01-10", "basis": "x", "confidence": "explicit"}], "topics": ["beta", "shared"]},
+    {"record_id": "S4", "title": "Gamma branch", "date_events": [{"event_type": "first_public", "date": "2022-09-20", "basis": "x", "confidence": "explicit"}], "topics": ["gamma", "shared"]}
+  ]
+}
