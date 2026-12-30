@@ -1,0 +1,37 @@
+{
+  "gaps": [
+    {
+      "gap_id": "G1",
+      "gap_type": "method_boundary",
+      "statement": "示例：方法在极端尺度失效的边界未被系统刻画",
+      "forward_evidence": [{"record_id": "R2", "locator": "limitations", "quote": "原文失效陈述"}],
+      "counter_search_log": "检索式 scale OR extreme；结果：未见系统研究",
+      "exclusions": "排除 R3（综述，非原始研究）",
+      "closure_condition": "出现跨尺度基准研究即可关闭",
+      "status": "supported-open"
+    },
+    {
+      "gap_id": "G2",
+      "gap_type": "typo_channel",
+      "statement": "示例：伪造类型的候选",
+      "forward_evidence": [{"record_id": "R2", "locator": "l", "quote": "q"}],
+      "counter_search_log": "c", "exclusions": "e", "closure_condition": "cc",
+      "status": "supported-open"
+    },
+    {
+      "gap_id": "G3",
+      "gap_type": "method_boundary",
+      "statement": "示例：已解决的候选",
+      "forward_evidence": [{"record_id": "R2", "locator": "l", "quote": "q"}],
+      "counter_search_log": "c", "exclusions": "e", "closure_condition": "cc",
+      "status": "resolved"
+    },
+    {
+      "gap_id": "G4",
+      "gap_type": "method_boundary",
+      "statement": "示例：阅读覆盖缺口",
+      "gap_scope": "reading_coverage_gap",
+      "forward_evidence": []
+    }
+  ]
+}
