@@ -24,7 +24,9 @@
     "instability_notes": "不同切法冲突时保留的不稳定标记"
   },
   "representative_works": [],
+  "_reps_note": "小语料（规范作品 ≤12）必填 4 项核心：record_id/contribution_type/selection_channel/evidence_quote；扩展字段缺失时在该条目内附 field_status 标注（如 {\"evidence_source\": \"not_reported\"}）保留交付",
   "research_gaps": [],
+  "_gaps_note": "status=not-assessable 的候选（闸门未过但非判伪）交付进本块并附 blocked_reason；判伪/已关闭候选进 rejected_gaps",
   "rejected_gaps": [],
   "evidence_matrix": [
     {"claim_id": "C1", "claim": "主张", "level": "material_fact | inference | undetermined", "record_id": "", "locator": "", "quote": "", "support_relation": "supports | contradicts | partial"}
