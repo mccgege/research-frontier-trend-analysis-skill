@@ -1,0 +1,5 @@
+{
+  "case_id": "test-case-001",
+  "question": "测试用：契约字段与校验器联动",
+  "output_contract": ["trend", "theme_evolution", "representative_works", "research_gaps", "evidence_matrix", "uncertainty", "sources"]
+}
