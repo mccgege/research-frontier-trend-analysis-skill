@@ -1,0 +1,42 @@
+{
+  "_comment": "result.json 骨架。组装时把 case.json 的 output_contract 字段逐一映射进来（不得遗漏），多余信息放 extra。status 三值：complete / partial / failed。删除所有 _ 开头字段后交付。",
+  "case_id": "与 /input/case.json 一致",
+  "status": "complete | partial | failed",
+  "research_question": "研究问题与范围（含检索/材料范围、纳排规则）",
+  "protocol": {
+    "_comment": "阶段 0 的任务协议清单，写入结果并在 change_log 记录",
+    "object": "研究对象", "time_scope": "时间范围", "date_caliber": "first_public / formal",
+    "language": "材料语言", "preprint_policy": "预印本与正式版合并规则",
+    "contribution_types": "代表作贡献类型口径", "gap_policy": "空白裁决口径（三通道+阅读缺口二分）"
+  },
+  "date_caliber": "主口径声明：first_public 或 formal，及选择理由；年份不确定条目数",
+  "trend": {
+    "_comment": "时间趋势：引用 scripts 产出的计数表；候选须标注复现切法数；措辞强度与语料规模匹配",
+    "counts_table_ref": "如 work/time_counts.csv",
+    "stable_structural_changes": [],
+    "observed_fluctuations": [],
+    "partial_years": [],
+    "wording_strength": "descriptive | candidate | stable_structural"
+  },
+  "theme_evolution": {
+    "stages": [],
+    "events": [],
+    "instability_notes": "不同切法冲突时保留的不稳定标记"
+  },
+  "representative_works": [],
+  "research_gaps": [],
+  "rejected_gaps": [],
+  "evidence_matrix": [
+    {"claim_id": "C1", "claim": "主张", "level": "material_fact | inference | undetermined", "record_id": "", "locator": "", "quote": "", "support_relation": "supports | contradicts | partial"}
+  ],
+  "uncertainty": {
+    "conflicts": [],
+    "biases": ["口径偏倚、语料边界等"],
+    "undetermined": [],
+    "reading_coverage_gaps": []
+  },
+  "sources": [],
+  "change_log": ["关键方法决定：口径选择、归并决定、切片依据"],
+  "run_manifest_ref": "如 work/run_manifest.json",
+  "extra": {}
+}
